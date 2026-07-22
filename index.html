@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Black Kat Core - Web Command Center</title>
+    <style>
+        :root { --bg: #0b0b0b; --neon: #00ff66; --panel: #111; --border: #00ff6633; }
+        body { background: var(--bg); color: var(--neon); font-family: 'Courier New', Courier, monospace; margin: 0; padding: 20px; display: flex; flex-direction: column; height: 100vh; box-sizing: border-box; }
+        header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--neon); padding-bottom: 10px; margin-bottom: 15px; }
+        h1 { font-size: 18px; margin: 0; text-shadow: 0 0 8px var(--neon); }
+        .controls { display: flex; gap: 15px; align-items: center; }
+        select { background: #000; color: var(--neon); border: 1px solid var(--neon); padding: 5px 10px; font-family: monospace; font-weight: bold; border-radius: 4px; outline: none; }
+        
+        .main-layout { display: flex; gap: 15px; flex: 1; overflow: hidden; }
+        .sidebar { width: 280px; background: var(--panel); border: 1px solid var(--border); padding: 15px; display: flex; flex-direction: column; gap: 15px; border-radius: 6px; }
+        .terminal-container { flex: 1; display: flex; flex-direction: column; background: #050505; border: 1px solid var(--neon); border-radius: 6px; padding: 10px; box-shadow: inset 0 0 15px rgba(0,255,102,0.05); }
+        
+        #terminal { flex: 1; overflow-y: auto; white-space: pre-wrap; font-size: 13px; line-height: 1.4; margin-bottom: 10px; padding-right: 5px; }
+        .input-box { display: flex; gap: 10px; }
+        input { flex: 1; background: #000; border: 1px solid var(--neon); color: var(--neon); padding: 12px; font-family: monospace; font-size: 14px; border-radius: 4px; outline: none; }
+        button { background: var(--neon); color: #000; border: none; padding: 0 25px; font-weight: bold; font-family: monospace; border-radius: 4px; cursor: pointer; transition: 0.2s; }
+        button:hover { background: #00cc52; box-shadow: 0 0 10px var(--neon); }
+
+        .widget { background: #000; border: 1px dashed var(--neon); padding: 10px; border-radius: 4px; font-size: 12px; text-align: center; }
+        .widget a { color: var(--neon); text-decoration: none; font-weight: bold; }
+        .widget a:hover { text-decoration: underline; }
+
+        .quick-cmds { display: flex; flex-direction: column; gap: 5px; }
+        .q-btn { background: #1a1a1a; color: var(--neon); border: 1px solid var(--border); padding: 6px; text-align: left; font-family: monospace; font-size: 11px; cursor: pointer; border-radius: 3px; }
+        .q-btn:hover { background: var(--neon); color: #000; }
+        
+        @media(max-width: 768px) {
+            .main-layout { flex-direction: column; }
+            .sidebar { width: 100%; height: auto; }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>BLACK KAT CORE // WEB INTERFACE</h1>
+        <div class="controls">
+            <label>ROLA: 
+                <select id="roleSelect" onchange="toggleAdminNotice()">
+                    <option value="user">User (Standard)</option>
+                    <option value="admin">Admin (Pełna Ewolucja)</option>
+                </select>
+            </label>
+        </div>
+    </header>
+
+    <div class="main-layout">
+        <div class="sidebar">
+            <div class="widget">
+                Chcesz nas wspomóc?<br>Napisz pod<br><a href="https://discord.gg/BMZ2bRXer" target="_blank">https://discord.gg/BMZ2bRXer</a>
+            </div>
+            <div>
+                <span style="font-size: 12px; color: #888;">SZYBKIE KOMENDY:</span>
+                <div class="quick-cmds" style="margin-top: 5px;">
+                    <button class="q-btn" onclick="runQuick('kim jesteś')">> Sprawdź tożsamość</button>
+                    <button class="q-btn" onclick="runQuick('współprace')">> Pokaż współprace</button>
+                    <button class="q-btn" onclick="runQuick('ewolw')">> Uruchom ewolucję (Admin)</button>
+                </div>
+            </div>
+            <div id="adminNotice" style="font-size: 11px; color: #ff3333; display: none; border: 1px solid #ff3333; padding: 5px; border-radius: 3px;">
+                [!] TRYB ADMINA AKTYWNY: Masz uprawnienia do modyfikacji systemu i ewolucji przez GitHub.
+            </div>
+        </div>
+
+        <div class="terminal-container">
+            <div id="terminal">[SYSTEM]: Połączono z rdzeniem w chmurze. Terminal webowy gotowy do pracy...\n</div>
+            <div class="input-box">
+                <input type="text" id="cmd" placeholder="Wpisz instrukcję dla rdzenia..." autofocus onkeypress="if(event.key === 'Enter') sendCommand()">
+                <button onclick="sendCommand()">WYŚLIJ</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function toggleAdminNotice() {
+            const role = document.getElementById('roleSelect').value;
+            const notice = document.getElementById('adminNotice');
+            notice.style.display = (role === 'admin') ? 'block' : 'none';
+        }
+
+        function runQuick(text) {
+            document.getElementById('cmd').value = text;
+            sendCommand();
+        }
+
+        async function sendCommand() {
+            const input = document.getElementById('cmd');
+            const terminal = document.getElementById('terminal');
+            const roleSelect = document.getElementById('roleSelect');
+            const text = input.value.trim();
+            if(!text) return;
+
+            terminal.textContent += `\n[${roleSelect.value.toUpperCase()}>] ${text}\n`;
+            input.value = '';
+
+            try {
+                const res = await fetch('/api/command', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({
+                        payload: text,
+                        role: roleSelect.value
+                    })
+                });
+                const data = await res.json();
+                terminal.textContent += `${data.output}\n`;
+            } catch(e) {
+                terminal.textContent += `[BŁĄD SIECI]: Utracono połączenie z serwerem Flask.\n`;
+            }
+            terminal.scrollTop = terminal.scrollHeight;
+        }
+    </script>
+</body>
+</html>
