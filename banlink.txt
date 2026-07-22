@@ -1,0 +1,4 @@
+# Lista zbanowanych linków i domen (.banlink.txt)
+malicious-node.onion
+badsite.onion
+phishing-example.com
